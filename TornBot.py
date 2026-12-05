@@ -32,7 +32,7 @@ class MyClient(commands.Bot): # command.Bot inherits all commands from discord.C
         self.cooldown_checker.start() # Start recurring background tasks
         await self.tree.sync(guild=GUILD_ID) # Synchronise slash commands
 
-    @tasks.loop(seconds=10)
+    @tasks.loop(seconds=15)
     async def cooldown_checker(self):
         print("Checking cooldowns")
         usercount_setup = (supabase.table(SUPABASE_TABLE_NAME).select("*", count="exact").execute()) # finds how many users are currently in the table
@@ -49,13 +49,13 @@ class MyClient(commands.Bot): # command.Bot inherits all commands from discord.C
                 await sendable_user_address.send("Your torn key is invalid. Please update it.")
             elif not user_toggle_state.data[user]["notification_toggle"]: # If the user has notification toggle off, skip the check entirely and move onto the next user
                 pass
-            elif current_cooldown <= 10: # To account for bot / server delay, if cooldown has left than 30 seconds left will attempt to dm user
+            elif current_cooldown <= 15: # To account for bot / server delay, if cooldown has left than 30 seconds left will attempt to dm user
                 if user_has_been_notified.data[user]["has_notified"] == True: # If they have already been notiofied, no need to notify them again
                     pass
                 else: # If they haven't been notified and drug cooldown is nearly 0, notify them
                     await sendable_user_address.send("Your drug cooldown has finished!")
                     (supabase.table(SUPABASE_TABLE_NAME).update({"has_notified":True}).eq("torn_key",user_torn_key.data[user]["torn_key"]).execute()) # Once they're notified, their status can be updated so
-            elif current_cooldown > 30: # a user's notified status can be updated any other time that the bot isn't trying to notify them
+            elif current_cooldown > 60: # a user's notified status can be updated any other time that the bot isn't trying to notify them
                 if user_has_been_notified.data[user]["has_notified"] == False: # If it's already update and primed for next notification no need to do anything
                     pass
                 else:
@@ -96,8 +96,12 @@ async def registeruser(interaction: discord.Interaction, minimal_access_key: str
     api_call = getusercooldown(minimal_access_key, interaction.user) # see origin function, will either return false or the value of the cooldown
     if api_call: # When registering the user, make sure the key works by actually calling it
         try: # If call is successful, make sure that the bot can DM the user
+            await interaction.response.send_message(
+                "Check your direct messages!",
+                ephemeral=True
+            )
             await interaction.user.send(
-            "API Key successfully registered!",
+                "API Key successfully registered!",
             )
         except discord.Forbidden:
             await interaction.response.send_message( # If not, make sure the user knows this
