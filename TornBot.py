@@ -32,7 +32,7 @@ class MyClient(commands.Bot): # command.Bot inherits all commands from discord.C
         self.cooldown_checker.start() # Start recurring background tasks
         await self.tree.sync(guild=GUILD_ID) # Synchronise slash commands
 
-    @tasks.loop(seconds=30)
+    @tasks.loop(seconds=10)
     async def cooldown_checker(self):
         print("Checking cooldowns")
         usercount_setup = (supabase.table(SUPABASE_TABLE_NAME).select("*", count="exact").execute()) # finds how many users are currently in the table
@@ -49,7 +49,7 @@ class MyClient(commands.Bot): # command.Bot inherits all commands from discord.C
                 await sendable_user_address.send("Your torn key is invalid. Please update it.")
             elif not user_toggle_state.data[user]["notification_toggle"]: # If the user has notification toggle off, skip the check entirely and move onto the next user
                 pass
-            elif current_cooldown <= 30: # To account for bot / server delay, if cooldown has left than 30 seconds left will attempt to dm user
+            elif current_cooldown <= 10: # To account for bot / server delay, if cooldown has left than 30 seconds left will attempt to dm user
                 if user_has_been_notified.data[user]["has_notified"] == True: # If they have already been notiofied, no need to notify them again
                     pass
                 else: # If they haven't been notified and drug cooldown is nearly 0, notify them
