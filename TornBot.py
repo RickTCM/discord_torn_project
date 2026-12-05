@@ -45,7 +45,7 @@ class MyClient(commands.Bot): # command.Bot inherits all commands from discord.C
             user_has_been_notified = (supabase.table(SUPABASE_TABLE_NAME).select("has_notified").execute()) # has the user already been notified that their cooldown is expired
             current_cooldown = getusercooldown(user_torn_key.data[user]["torn_key"],user_discord_id.data[user]["discord_id"]) # will loop through every user, and extract the raw data from the embedded dict in a list, getting both the raw discord ID and the raw torn key
             sendable_user_address = await self.fetch_user(user_discord_id.data[user]["discord_id"])  # grabs an ID format for discord user communication the bot understands
-            if current_cooldown == False: #if the torn key is broken, notify the user
+            if current_cooldown is False: #if the torn key is broken, notify the user
                 await sendable_user_address.send("Your torn key is invalid. Please update it.")
             elif not user_toggle_state.data[user]["notification_toggle"]: # If the user has notification toggle off, skip the check entirely and move onto the next user
                 pass
@@ -94,7 +94,7 @@ calling_client = MyClient(
 )
 async def registeruser(interaction: discord.Interaction, minimal_access_key: str): # some black magic bullshit i came up when high
     api_call = getusercooldown(minimal_access_key, interaction.user) # see origin function, will either return false or the value of the cooldown
-    if api_call: # When registering the user, make sure the key works by actually calling it
+    if api_call is not False: # When registering the user, make sure the key works by actually calling it
         try: # If call is successful, make sure that the bot can DM the user
             await interaction.response.send_message(
                 "Check your direct messages!",
@@ -128,7 +128,7 @@ async def registeruser(interaction: discord.Interaction, minimal_access_key: str
 )
 async def updateuser(interaction: discord.Interaction, minimal_access_key: str):
     api_call = getusercooldown(minimal_access_key,interaction.user)
-    if api_call == False:
+    if api_call is False:
         await interaction.response.send_message(
             "Invalid API Key! Please make sure it is at least a Minimal Access API Key",
             ephemeral=True
@@ -153,7 +153,7 @@ async def updateuser(interaction: discord.Interaction, minimal_access_key: str):
 
 @calling_client.tree.command(
     name="cooldown_toggle",
-    description="Toggle whether the bot DMs you when your drug cooldown is down",
+    description="Toggle whether the bot DMs you when your drug cooldown is down. Default: On",
     guild=GUILD_ID
 )
 async def notiftoggle(interaction: discord.Interaction):
