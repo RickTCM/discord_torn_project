@@ -95,25 +95,24 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
             user_has_been_energy_notified = user_data.data[user]['energy_notified']
             user_has_been_nerve_notified = user_data.data[user]['nerve_notified']
             current_bars = getuserbars(user_torn_key,user_discord_id)  # will grab the bars for current user in loop, 0 is energy percentage, 1 is nerve percentage
-            sendable_user_address = await self.fetch_user(
-                user_discord_id)  # grabs a sendable user form the bot understands
+            sendable_user_address = await self.fetch_user(user_discord_id)  # grabs a sendable user form the bot understands
             if current_bars is False:  # if the torn key is broken, notify the user
                 await sendable_user_address.send("Your torn key is invalid. Please update it.")
                 return
             toggle_count = 0
-            for toggle in [[user_energy_toggle_state, user_has_been_energy_notified, "energy", 'energy_notified'],
-                           [user_nerve_toggle_state, user_has_been_nerve_notified, "nerve", "nerve_notified"]]:
+            for toggle in [[user_energy_toggle_state, user_has_been_energy_notified, "energy", 'energy_notified'],[user_nerve_toggle_state, user_has_been_nerve_notified, "nerve", "nerve_notified"]]:
                 if toggle[0] is False:  # If respectively bar toggle is off, skip entirely
-                    break
-                if current_bars[toggle_count] == 100:
-                    if toggle[1] is False:
-                        await sendable_user_address.send(
-                            f"Your {toggle[2]} bar is full! *This is a new feature, you can toggle it by doing /toggle (option) in the server"
-                        )
-                        (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]: True}).eq("torn_key",user_torn_key).execute())
+                    pass
                 else:
-                    (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]: False}).eq("torn_key",user_torn_key).execute())
-                toggle_count += 1
+                    if current_bars[toggle_count] == 100:
+                        if toggle[1] is False:
+                            await sendable_user_address.send(
+                                f"Your {toggle[2]} bar is full! *This is a new feature, you can toggle it by doing /toggle (option) in the server"
+                            )
+                            (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]: True}).eq("torn_key",user_torn_key).execute())
+                    else:
+                        (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]: False}).eq("torn_key",user_torn_key).execute())
+                    toggle_count += 1
             user += 1
 
     @cooldown_checker.before_loop  # waits until the bot is properly up
