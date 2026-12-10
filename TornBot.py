@@ -62,8 +62,7 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
             user_toggle_state = user_data.data[user]['drug_notification_toggle']
             user_has_been_drug_notified = user_data.data[user]['drug_notified']
             current_cooldown = getusercooldown(user_torn_key,user_discord_id)  # will grab the drug cooldown for current user in loop
-            sendable_user_address = await self.fetch_user(
-                user_discord_id)  # grabs a sendable user form the bot understands
+            sendable_user_address = await self.fetch_user(user_discord_id)  # grabs a sendable user form the bot understands
             if current_cooldown is False:  # if the torn key is broken, notify the user
                 await sendable_user_address.send("Your torn key is invalid. Please update it.")
             elif user_toggle_state is False:  # If the user has notification toggle off, skip the check entirely and move onto the next user
@@ -100,28 +99,24 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
                 await sendable_user_address.send("Your torn key is invalid, please update it.")
                 return
             toggle_count = 0  # toggle_count[0] is checking energy bars, toggle_count[1] is checking nerve bars
-            for toggle in [[user_energy_toggle_state, user_has_been_energy_notified, "energy", 'energy_notified'],
-                           [user_nerve_toggle_state, user_has_been_nerve_notified, "nerve", "nerve_notified"]]:
+            for toggle in [[user_energy_toggle_state,user_has_been_energy_notified, "energy", 'energy_notified'],[user_nerve_toggle_state,user_has_been_nerve_notified, "nerve", "nerve_notified"]]:
                 # Toggle[0] is the energy/nerve's notification toggle, whether it's set to OFF or ON
                 # Toggle[1] is whether the user has already been notified
                 # Toggle[2] is the actual string 'energy/nerve' for use in notifying user
                 # Toggle[3] is the string for toggle[1] within the actual supabase table, used to mark that user has been notified
-                if toggle[0] is True:  # If respectively bar toggle is off, skip entirely
-                    if current_bars[
-                        toggle_count] >= 99:  # Due to silly data behaviour, need to detect if bar is above 99% (which will be 100% in most cases)
+                if toggle[0] is True: # If respectively bar toggle is off, skip entirely
+                    if current_bars[toggle_count] >= 99: # Due to silly data behaviour, need to detect if bar is above 99% (which will be 100% in most cases)
                         if toggle[1] is False:
                             await sendable_user_address.send(
-                                f"Your {toggle[2]} bar is full! \n*This is a new feature, you can toggle it by doing /toggle (option) in the server*"
+                                f"Your {toggle[2]} bar is full! \n*This is a new feature, you can toggle it by doing /toggle_cooldown (option) in the server*"
                             )
-                            (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]: True}).eq("torn_key",
-                                                                                              user_torn_key).execute())
+                            (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:True}).eq("torn_key",user_torn_key).execute())
                     else:
-                        (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]: False}).eq("torn_key",
-                                                                                           user_torn_key).execute())
+                        (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:False}).eq("torn_key",user_torn_key).execute())
                     toggle_count += 1
-            user += 1  # loops through every user
+            user += 1 # loops through every user
 
-    @cooldown_checker.before_loop  # waits until the bot is properly up
+    @cooldown_checker.before_loop # waits until the bot is properly up
     async def before_cooldown_checker(self):
         await self.wait_until_ready()
 
