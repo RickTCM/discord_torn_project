@@ -111,9 +111,9 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
                                 f"Your {toggle[2]} bar is full! \n*This is a new feature, you can toggle it by doing /toggle_cooldown (option) in the server*"
                             )
                             (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:True}).eq("torn_key",user_torn_key).execute())
-                    else:
+                    elif toggle[1] is True:
                         (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:False}).eq("torn_key",user_torn_key).execute())
-                    toggle_count += 1
+                toggle_count += 1
             user += 1 # loops through every user
 
     @cooldown_checker.before_loop # waits until the bot is properly up
