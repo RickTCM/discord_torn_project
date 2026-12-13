@@ -136,7 +136,7 @@ my_intents = discord.Intents.default()  # Gives a table of bot's "subscriptions 
 my_intents.message_content = True  # Sets message permissions to be true within that table
 
 calling_client = MyClient(
-    command_prefix="!",
+    command_prefix="ilovearia",
     intents=my_intents
 )  # Sets the actual bot's permissions to be that of the preset table
 
