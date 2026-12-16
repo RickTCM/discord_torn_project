@@ -120,18 +120,14 @@ class MyClient(commands.Bot): # command.Bot inherits all commands from discord.C
                 # Toggle[2] is the actual string 'energy/nerve' for use in notifying user
                 # Toggle[3] is the string for toggle[1] within the actual supabase table, used to mark that user has been notified
                 if toggle[0] is True: # If respectively bar toggle is off, skip entirely
-                    print (f"{toggle[2]} {current_bars[toggle_count]}")
                     if current_bars[toggle_count] >= 99: # Due to silly data behaviour, need to detect if bar is above 99% (which will be 100% in most cases)
-                        print(f"{sendable_user_address}'s {toggle[2]} bar is at 100!")
                         if toggle[1] is False:
-                            print(f"Notifying {sendable_user_address} about their {toggle[2]} bar")
                             await sendable_user_address.send(
                                 f"Your {toggle[2]} bar is full!"
                             )
                             print("Changing their notified state to true!")
                             (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:True}).eq("torn_key",user_torn_key).execute())
                     elif toggle[1] is True:
-                        print(f"{sendable_user_address} has not been notified. Changing their notified status to false.")
                         (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:False}).eq("torn_key",user_torn_key).execute())
                 toggle_count += 1
             user += 1 # loops through every user
@@ -218,7 +214,7 @@ async def registeruser(interaction: discord.Interaction,minimal_access_key: str)
             return
     else:
         await interaction.response.send_message(
-            "Invalid API Key! Please make sure it is at least a Minimal Access API Key",
+            "Invalid API Key! Please make sure it is at least a Minimal Access API Key, you can make one using this link: https://www.torn.com/preferences.php#tab=api?step=addNewKey&title=TornNotificationBot&user=bars,cooldowns,notifications,refills,travel",
             ephemeral=True
         )
         return  # if it doesn't call anything or anything else is invalid, then break / return the function so that no bad can ever happen
