@@ -40,20 +40,32 @@ def getuserbars(torn_api_key, discord_id):
         return False
     return energy_percentage, nerve_percentage
 
+def getusertravel(torn_api_key, discord_id):
+    try:
+        torn = TornAPIWrapper.TornAPIWrapper(api_key=torn_api_key)
+        travel = torn.user.get_travel()['travel']
+        if travel['time_left'] > 0:
+            print(f"{discord_id} is heading to {travel['destination']}! They will arrive in {travel['time_left']}")
+        else:
+            print(f"{discord_id} is currently at {travel['destination']}!")
+        return travel
+    except InvalidKey:
+        return False
 
-class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.Client
+class MyClient(commands.Bot): # command.Bot inherits all commands from discord.Client
     async def setup_hook(self):
-        self.cooldown_checker.start()  # Start recurring background tasks
+        self.cooldown_checker.start() # Start recurring background tasks
         self.bar_checker.start()
-        await self.tree.sync(guild=GUILD_ID)  # Synchronise slash commands
+        self.travel_checker.start()
+        await self.tree.sync(guild=GUILD_ID) # Synchronise slash commands
 
     # @tasks.loop(seconds=15): potentially in the future, rather than each function calling the table each time
     # async def table_check(self): have one looping function that calls the table that the other functions can use
 
-    @tasks.loop(seconds=15)
+    @tasks.loop(seconds=20)
     async def cooldown_checker(self):
         print("Checking cooldowns")
-        user_data = (supabase.table(SUPABASE_TABLE_NAME).select("*",count="exact").execute())  # finds how many users are currently in the table
+        user_data = (supabase.table(SUPABASE_TABLE_NAME).select("*", count="exact").execute()) # prints out the entire table PLUS the number of users
         usercount = user_data.count
         user = 0
         while user != usercount:
@@ -61,32 +73,35 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
             user_torn_key = user_data.data[user]['torn_key']
             user_toggle_state = user_data.data[user]['drug_notification_toggle']
             user_has_been_drug_notified = user_data.data[user]['drug_notified']
-            current_cooldown = getusercooldown(user_torn_key,user_discord_id)  # will grab the drug cooldown for current user in loop
+            current_cooldown = getusercooldown(user_torn_key,user_discord_id) # will grab the drug cooldown for current user in loop
             sendable_user_address = await self.fetch_user(user_discord_id)  # grabs a sendable user form the bot understands
-            if current_cooldown is False:  # if the torn key is broken, notify the user
+            if current_cooldown is False: #if the torn key is broken, notify the user
                 await sendable_user_address.send("Your torn key is invalid. Please update it.")
-            elif user_toggle_state is False:  # If the user has notification toggle off, skip the check entirely and move onto the next user
+            elif user_toggle_state is False: # If the user has notification toggle off, skip the check entirely and move onto the next user
                 pass
-            elif current_cooldown <= 15:  # To account for bot / server delay, if cooldown has left than 15 seconds left will attempt to dm user
-                if user_has_been_drug_notified is True:  # If they have already been notified, no need to notify them again
+            elif current_cooldown <= 15: # To account for bot / server delay, if cooldown has left than 15 seconds left will attempt to dm user
+                if user_has_been_drug_notified is True: # If they have already been notified, no need to notify them again
                     pass
-                else:  # If they haven't been notified and drug cooldown is nearly 0, notify them
+                else: # If they haven't been notified and drug cooldown is nearly 0, notify them
                     await sendable_user_address.send("Your drug cooldown has finished!")
-                    (supabase.table(SUPABASE_TABLE_NAME).update({"drug_notified": True}).eq("torn_key",user_torn_key).execute())  # Once they're notified, their status can be updated so
-            else:  # a user's notified status can be updated any other time that the bot isn't trying to notify them
-                if user_has_been_drug_notified is False:  # If it's already updated and primed for next notification no need to do anything
+                    (supabase.table(SUPABASE_TABLE_NAME).update({"drug_notified":True}).eq("torn_key",user_torn_key).execute()) # Once they're notified, their status can be updated so
+            else: # a user's notified status can be updated any other time that the bot isn't trying to notify them
+                if user_has_been_drug_notified is False: # If it's already updated and primed for next notification no need to do anything
                     pass
-                else:  # If not, set it to False so bot can notify the user when cooldown is 0
-                    (supabase.table(SUPABASE_TABLE_NAME).update({"drug_notified": False}).eq("torn_key",user_torn_key).execute())
+                else: #If not, set it to False so bot can notify the user when cooldown is 0
+                    (supabase.table(SUPABASE_TABLE_NAME).update({"drug_notified":False}).eq("torn_key",user_torn_key).execute())
             user += 1
 
-    @tasks.loop(seconds=15)
+    @tasks.loop(seconds=20)
     async def bar_checker(self):
         print("Checking bars")
-        user_data = (supabase.table(SUPABASE_TABLE_NAME).select("*",count="exact").execute())  # finds how many users are currently in the table
+        user_data = (supabase.table(SUPABASE_TABLE_NAME).select("*",count="exact").execute())  # prints out the entire table PLUS the number of users
         usercount = user_data.count
         user = 0
         while user != usercount:
+            #user_data.data gets only the values from each cell within the table,
+            # [user] selects the corresponding number role,
+            # [name] fetches the value within the named column of that row
             user_discord_id = user_data.data[user]['discord_id']
             user_torn_key = user_data.data[user]['torn_key']
             user_nerve_toggle_state = user_data.data[user]['nerve_notification_toggle']
@@ -105,16 +120,50 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
                 # Toggle[2] is the actual string 'energy/nerve' for use in notifying user
                 # Toggle[3] is the string for toggle[1] within the actual supabase table, used to mark that user has been notified
                 if toggle[0] is True: # If respectively bar toggle is off, skip entirely
+                    print (f"{toggle[2]} {current_bars[toggle_count]}")
                     if current_bars[toggle_count] >= 99: # Due to silly data behaviour, need to detect if bar is above 99% (which will be 100% in most cases)
+                        print(f"{sendable_user_address}'s {toggle[2]} bar is at 100!")
                         if toggle[1] is False:
+                            print(f"Notifying {sendable_user_address} about their {toggle[2]} bar")
                             await sendable_user_address.send(
-                                f"Your {toggle[2]} bar is full! \n*This is a new feature, you can toggle it by doing /toggle_cooldown (option) in the server*"
+                                f"Your {toggle[2]} bar is full!"
                             )
+                            print("Changing their notified state to true!")
                             (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:True}).eq("torn_key",user_torn_key).execute())
                     elif toggle[1] is True:
+                        print(f"{sendable_user_address} has not been notified. Changing their notified status to false.")
                         (supabase.table(SUPABASE_TABLE_NAME).update({toggle[3]:False}).eq("torn_key",user_torn_key).execute())
                 toggle_count += 1
             user += 1 # loops through every user
+
+    @tasks.loop(seconds=20)
+    async def travel_checker(self):
+        print("Checking travel")
+        user_data = (supabase.table(SUPABASE_TABLE_NAME).select(
+            "*",
+            count="exact"
+        ).execute())  # prints out the entire table PLUS the number of users
+        usercount = user_data.count
+        user = 0
+        while user != usercount:
+            user_discord_id = user_data.data[user]['discord_id']
+            user_torn_key = user_data.data[user]['torn_key']
+            user_travel_toggle_state = user_data.data[user]['travel_notification_toggle']
+            user_is_flying = user_data.data[user]['is_flying']
+            travel_status = getusertravel(user_torn_key,user_discord_id)
+            sendable_user_address = await self.fetch_user(user_discord_id)  # grabs a sendable user form the bot understands
+            if user_travel_toggle_state is False:
+                pass
+            elif travel_status['time_left'] == 0:
+                if user_is_flying:
+                    await sendable_user_address.send(
+                        f"You have landed at {travel_status['destination']}! \n *This is a new feature, you can toggle it by using the /cooldown_toggle command in the server!*"
+                    )
+                    (supabase.table(SUPABASE_TABLE_NAME).update({"is_flying":False}).eq("torn_key",user_torn_key).execute())
+            elif travel_status['time_left'] > 0:
+                if user_is_flying is False:
+                    (supabase.table(SUPABASE_TABLE_NAME).update({"is_flying":True}).eq("torn_key",user_torn_key).execute())
+            user += 1
 
     @cooldown_checker.before_loop # waits until the bot is properly up
     async def before_cooldown_checker(self):
@@ -124,13 +173,18 @@ class MyClient(commands.Bot):  # command.Bot inherits all commands from discord.
     async def before_bars_checker(self):
         await self.wait_until_ready()
 
+    @travel_checker.before_loop
+    async def before_travel_checker(self):
+        await self.wait_until_ready()
+
     async def on_ready(self):
         print(f'Logged in as {self.user}')
         try:
-            synced = await self.tree.sync(guild=GUILD_ID)  # some bullshit syncing the bot slash commands to discord
-            print(f'Synced {len(synced)} commands to guild {GUILD_ID}')  # some extra bullshit checking it
+            synced = await self.tree.sync(guild=GUILD_ID) #some bullshit syncing the bot slash commands to discord
+            print(f'Synced {len(synced)} commands to guild {GUILD_ID}') #some extra bullshit checking it
         except Exception as e:
-            print(f'Error syncing commands: {e}')  # checks if the bullshit works
+            print(f'Error syncing commands: {e}') # checks if the bullshit works
+
 
 my_intents = discord.Intents.default()  # Gives a table of bot's "subscriptions to certain types of events and information from Discord." to be that of all but message, server and user perms
 my_intents.message_content = True  # Sets message permissions to be true within that table
@@ -209,56 +263,63 @@ async def updateuser(interaction: discord.Interaction, minimal_access_key: str):
 
 @calling_client.tree.command(
     name="cooldown_toggle",
-    description="Toggle options: drug cooldown | max energy | max nerve | all off | all on. Default: All On",
+    description="Toggle options: drug | energy | nerve | travel | all off | all on. Default: All On",
     guild=GUILD_ID
 )
-async def notiftoggle(interaction: discord.Interaction, which_to_toggle: str):
-    user_value = (supabase.table(SUPABASE_TABLE_NAME)  # sets the command to update the table as a variable
-                  .select(
+async def notiftoggle(interaction: discord.Interaction,which_to_toggle: str):
+    user_value = (supabase.table(SUPABASE_TABLE_NAME) # sets the command to update the table as a variable
+     .select(
         "*")
-                  .eq(
-        "discord_id",
-        interaction.user.id)  # in the selected discord id column, searches whether the interacted user's id is present, if it isn't, return false
-                  .execute()).data[0]
-    if not user_value:  # sees if there's any response from that
+    .eq(
+        "discord_id",interaction.user.id) # in the selected discord id column, searches whether the interacted user's id is present, if it isn't, return false
+    .execute()).data[0]
+    if not user_value: # sees if there's any response from that
         await interaction.response.send_message(  # If fails to find a matching discord id, asks
             "You are not registered! Please do /register first!",
             ephemeral=True
         )
         return
-    if which_to_toggle.casefold() == 'drug cooldown':  # unforunately manually have to match user toggle
-        technical_name_of_toggle = 'drug_notification_toggle'  # with actual name of toggle
-    elif which_to_toggle.casefold() == 'max energy':
+    # looks at the user submitted string (which_to_toggle) and tries to match it to the closest related notiication toggle using technical_name_of_toggle
+    if which_to_toggle.casefold() == 'drug':
+        technical_name_of_toggle = 'drug_notification_toggle'
+    elif which_to_toggle.casefold() == 'energy':
         technical_name_of_toggle = 'energy_notification_toggle'
-    elif which_to_toggle.casefold() == 'max nerve':
+    elif which_to_toggle.casefold() == 'nerve':
         technical_name_of_toggle = 'nerve_notification_toggle'
+    elif which_to_toggle.casefold() == 'travel':
+        technical_name_of_toggle = 'travel_notification_toggle'
     elif which_to_toggle.casefold() == 'all on':
-        technical_name_of_toggle = 'all on'
+        technical_name_of_toggle = 'allon'
     elif which_to_toggle.casefold() == 'all off':
-        technical_name_of_toggle = 'all off'
+        technical_name_of_toggle = 'alloff'
     else:
         await interaction.response.send_message(
-            "Invalid option! Please choose from: drug cooldown, max energy, max nerve, all on or all off. Try again please!",
+            "Invalid option! Please choose from: drug, energy, nerve, all on or all off. Try again please!",
             ephemeral=True
         )
         return
 
-    if technical_name_of_toggle == 'all on':
-        all_toggle_lists = ['drug_notification_toggle', 'energy_notification_toggle', 'nerve_notification_toggle']
+    all_toggle_lists = [
+        'drug_notification_toggle',
+        'energy_notification_toggle',
+        'nerve_notification_toggle',
+        'travel_notification_toggle'
+    ]
+
+    if technical_name_of_toggle == 'allon':
         for toggle in all_toggle_lists:
             (supabase.table(SUPABASE_TABLE_NAME)
-             .update({
-                toggle: "True"})
-             .eq(
+              .update({
+                toggle:"True"})
+              .eq(
                 "discord_id", interaction.user.id)
-             .execute())
+              .execute())
         await interaction.response.send_message(
             "Toggled all notifications on!",
             ephemeral=True
         )
         return
-    elif technical_name_of_toggle == 'all off':
-        all_toggle_lists = ['drug_notification_toggle', 'energy_notification_toggle', 'nerve_notification_toggle']
+    elif technical_name_of_toggle == 'alloff':
         for toggle in all_toggle_lists:
             (supabase.table(SUPABASE_TABLE_NAME)
              .update({
@@ -266,39 +327,34 @@ async def notiftoggle(interaction: discord.Interaction, which_to_toggle: str):
              .eq(
                 "discord_id", interaction.user.id)
              .execute())
-            await interaction.response.send_message(
-                "Toggled all notifications off!",
-                ephemeral=True
-            )
-            return
+        await interaction.response.send_message(
+            "Toggled all notifications off!",
+            ephemeral=True
+        )
+        return
 
     getcurrentnotifstatus = user_value[technical_name_of_toggle]
 
-    if getcurrentnotifstatus == True:  # getcurrentnotifstatus returns a dict in a set, [0] returns just the dic, [technical_name] returns the actual state
+    if getcurrentnotifstatus == True: # getcurrentnotifstatus returns a dict in a set, [0] returns just the dic, [technical_name] returns the actual state
         (supabase.table(SUPABASE_TABLE_NAME)
          .update({
-            technical_name_of_toggle: "False"})  # Since this is checking if the toggle is set to true, then we just set it to false
+            technical_name_of_toggle:"False"}) # Since this is checking if the toggle is set to true, then we just set it to false
          .eq(
-            "discord_id", interaction.user.id)  # Changes the toggle on the row containing the discord user's id
+            "discord_id", interaction.user.id) # Changes the toggle on the row containing the discord user's id
          .execute())
         await interaction.response.send_message(
             f"You will no longer receive {which_to_toggle} notifications!",
             ephemeral=True
         )
-    elif getcurrentnotifstatus == False:
+    else:
         (supabase.table(SUPABASE_TABLE_NAME)
          .update({
-            technical_name_of_toggle: "True"})  # da opposite :D
+            technical_name_of_toggle:"True"}) # da opposite :D
          .eq(
             "discord_id", interaction.user.id)
          .execute())
         await interaction.response.send_message(
             f"You will now receive {which_to_toggle} notifications!",
-            ephemeral=True
-        )
-    else:
-        await interaction.response.send_message(
-            "Encuontered error! Please try again later!",
             ephemeral=True
         )
 
